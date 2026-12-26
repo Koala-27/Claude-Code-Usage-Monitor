@@ -13,8 +13,7 @@ name: Dependabot auto-merge
 # check, auto-merge would merge immediately.
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_dispatch:
 
 permissions: {}
 
