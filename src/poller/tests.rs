@@ -1086,3 +1086,34 @@ fn fixture_redaction_check_flags_secrets() {
     unredacted_values(&value, "", &mut found);
     assert_eq!(found.len(), 4, "{found:?}");
 }
+
+#[test]
+fn usage_agent_tunnels_https_through_configured_proxy() {
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let agent = make_agent(Some(&address)).unwrap();
+    let request = std::thread::spawn(move || agent.get("https://usage.invalid/").call().is_err());
+    listener.set_nonblocking(true).unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let stream = loop {
+        match listener.accept() {
+            Ok((stream, _)) => break stream,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(error) => panic!("{error}"),
+        }
+    };
+    stream.set_nonblocking(false).unwrap();
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).unwrap();
+    assert!(line.starts_with("CONNECT usage.invalid:443 "));
+    assert!(request.join().unwrap());
+}

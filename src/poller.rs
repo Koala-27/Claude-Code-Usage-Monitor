@@ -408,9 +408,7 @@ fn build_agent() -> Result<ureq::Agent, PollError> {
     }
     static AGENT: OnceLock<Result<ureq::Agent, PollError>> = OnceLock::new();
     // Agent clones share their connection pool, cookies, and TLS configuration.
-    AGENT
-        .get_or_init(|| make_agent(None))
-        .clone()
+    AGENT.get_or_init(|| make_agent(None)).clone()
 }
 
 fn make_agent(address: Option<&str>) -> Result<ureq::Agent, PollError> {
