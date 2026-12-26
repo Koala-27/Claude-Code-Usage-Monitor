@@ -58,6 +58,23 @@ impl StudioApp {
                     },
                 );
             });
+            section(ui, "HTTP proxy / HTTP 代理", |ui| {
+                ui.label("Usage queries only · Leave blank for default / 仅用于额度查询，留空使用默认设置");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.proxy_input)
+                        .hint_text("http://127.0.0.1:7890"),
+                );
+                let address = self.proxy_input.trim();
+                if crate::poller::usage_proxy(address).is_err() {
+                    ui.colored_label(
+                        egui::Color32::RED,
+                        "Use http://host:port without credentials / 请填写无账号密码的代理地址",
+                    );
+                } else if ui.button("Apply / 应用").clicked() {
+                    self.settings.http_proxy = address.to_owned();
+                    changed = true;
+                }
+            });
             section(ui, language.text("Providers"), |ui| {
                 for (index, descriptor) in PROVIDER_DESCRIPTORS.iter().enumerate() {
                     if index > 0 {

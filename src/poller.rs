@@ -374,25 +374,62 @@ fn antigravity_credential_watch_snapshot(_all_sources: bool) -> CredentialWatchS
     clippy::disallowed_methods,
     reason = "the one place this module creates its HTTP agent"
 )]
+pub(crate) fn usage_proxy(address: &str) -> Result<Option<ureq::Proxy>, PollError> {
+    if address.is_empty() {
+        return Ok(None);
+    }
+    let authority = address
+        .strip_prefix("http://")
+        .ok_or(PollError::NetworkError)?;
+    let (host, port) = authority.rsplit_once(':').ok_or(PollError::NetworkError)?;
+    if host.is_empty()
+        || host.contains(['@', '/', '?', '#'])
+        || port.parse::<u16>().unwrap_or(0) == 0
+    {
+        return Err(PollError::NetworkError);
+    }
+    ureq::Proxy::new(address)
+        .map(Some)
+        .map_err(|_| PollError::NetworkError)
+}
+
+#[test]
+fn usage_proxy_validation() {
+    assert!(usage_proxy("http://127.0.0.1:7890").unwrap().is_some());
+    for invalid in ["https://host:80", "http://user@host:80", "http://host:0"] {
+        assert!(usage_proxy(invalid).is_err());
+    }
+}
+
 fn build_agent() -> Result<ureq::Agent, PollError> {
+    let address = crate::app_settings::load_settings().http_proxy;
+    if !address.is_empty() {
+        return make_agent(Some(&address));
+    }
     static AGENT: OnceLock<Result<ureq::Agent, PollError>> = OnceLock::new();
     // Agent clones share their connection pool, cookies, and TLS configuration.
     AGENT
-        .get_or_init(|| {
-            let tls = ureq::tls::TlsConfig::builder()
-                .provider(ureq::tls::TlsProvider::NativeTls)
-                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-                .build();
-            Ok(ureq::Agent::config_builder()
-                .timeout_global(Some(Duration::from_secs(30)))
-                .tls_config(tls)
-                // Inspect Retry-After before converting error statuses below.
-                .http_status_as_error(false)
-                .middleware(retry_after::middleware)
-                .build()
-                .into())
-        })
+        .get_or_init(|| make_agent(None))
         .clone()
+}
+
+fn make_agent(address: Option<&str>) -> Result<ureq::Agent, PollError> {
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
+    let mut builder = ureq::Agent::config_builder();
+    if let Some(address) = address {
+        builder = builder.proxy(usage_proxy(address)?);
+    }
+    Ok(builder
+        .timeout_global(Some(Duration::from_secs(30)))
+        .tls_config(tls)
+        // Inspect Retry-After before converting error statuses below.
+        .http_status_as_error(false)
+        .middleware(retry_after::middleware)
+        .build()
+        .into())
 }
 
 type HttpResponse = ureq::http::Response<ureq::Body>;

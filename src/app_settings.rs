@@ -47,6 +47,8 @@ pub struct SettingsFile {
     pub poll_interval_ms: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    #[serde(default)]
+    pub http_proxy: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_update_check_unix: Option<u64>,
     #[serde(default = "default_true")]
@@ -133,6 +135,7 @@ impl Default for SettingsFile {
             legacy_visibility_pending: false,
             poll_interval_ms: default_poll_interval(),
             language: None,
+            http_proxy: String::new(),
             last_update_check_unix: None,
             show_claude_code: true,
             show_codex: false,

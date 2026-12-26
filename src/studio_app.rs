@@ -589,6 +589,7 @@ struct StudioApp {
     diagnostics: studio_diagnostics::DiagnosticsView,
     page: Page,
     settings: SettingsFile,
+    proxy_input: String,
     synced_poll_interval_ms: u32,
     synced_taskbar_lock: bool,
     poll_interval_editor_generation: u64,

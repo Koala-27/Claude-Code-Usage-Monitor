@@ -145,6 +145,7 @@ impl StudioApp {
             synced_poll_interval_ms: settings.poll_interval_ms,
             synced_taskbar_lock: settings.lock_taskbar,
             poll_interval_editor_generation: 0,
+            proxy_input: settings.http_proxy.clone(),
             settings,
             startup_enabled: crate::window::is_startup_enabled(),
             theme,

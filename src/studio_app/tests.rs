@@ -473,6 +473,7 @@ fn app_with_surfaces(surfaces: Vec<SceneObject>) -> StudioApp {
         diagnostics: studio_diagnostics::DiagnosticsView::new(),
         page: Page::Studio,
         // Pin English so UI text assertions do not follow the system language.
+        proxy_input: String::new(),
         settings: {
             let mut settings = SettingsFile::default();
             settings.language = Some("en-US".into());

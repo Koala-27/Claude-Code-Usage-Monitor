@@ -2,6 +2,11 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+        description: Publish proxy build to v2.27.1
 
 permissions:
   contents: read
@@ -241,3 +246,19 @@ jobs:
               exit 1
             fi
           done
+
+  publish:
+    needs: ci-passed
+    if: inputs.publish && github.repository == 'Koala-27/Claude-Code-Usage-Monitor'
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - run: cargo build --release --locked
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item target/release/claude-code-usage-monitor.exe claude-code-usage-monitor-proxy.exe
+          gh release upload v2.27.1 claude-code-usage-monitor-proxy.exe
