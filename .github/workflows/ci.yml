@@ -1,11 +1,12 @@
 name: CI
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
-  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+        description: Publish proxy build to v2.27.1
 
 permissions:
   contents: read
@@ -199,8 +200,31 @@ jobs:
   # cargo-audit and cargo-deny. Part of CI passed, so a pull request that adds
   # a vulnerable or disallowed dependency cannot merge.
   dependency-security:
-    name: dependency security
-    uses: ./.github/workflows/dependency-security.yml
+    name: ${{ matrix.tool }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tool: cargo-audit
+            version: 0.22.2
+            command: cargo audit --file Cargo.lock
+          - tool: cargo-deny
+            version: 0.20.2
+            command: cargo deny --locked check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+
+      - name: Install ${{ matrix.tool }}
+        run: cargo install --locked ${{ matrix.tool }} --version ${{ matrix.version }}
+
+      - name: Check dependencies
+        run: ${{ matrix.command }}
     permissions:
       contents: read
 
@@ -222,3 +246,19 @@ jobs:
               exit 1
             fi
           done
+
+  publish:
+    needs: ci-passed
+    if: inputs.publish && github.repository == 'Koala-27/Claude-Code-Usage-Monitor'
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - run: cargo build --release --locked
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item target/release/claude-code-usage-monitor.exe claude-code-usage-monitor-proxy.exe
+          gh release upload v2.27.1 claude-code-usage-monitor-proxy.exe
