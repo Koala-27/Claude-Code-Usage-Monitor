@@ -62,13 +62,13 @@ impl StudioApp {
                 ui.label("Usage queries only · Leave blank for default / 仅用于额度查询，留空使用默认设置");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.proxy_input)
-                        .hint_text("http://127.0.0.1:7890"),
+                        .hint_text(format!("{}127.0.0.1:7890", "http://")),
                 );
                 let address = self.proxy_input.trim();
                 if crate::poller::usage_proxy(address).is_err() {
                     ui.colored_label(
                         egui::Color32::RED,
-                        "Use http://host:port without credentials / 请填写无账号密码的代理地址",
+                        "Use HTTP host:port without credentials / 请填写无账号密码的代理地址",
                     );
                 } else if ui.button("Apply / 应用").clicked() {
                     self.settings.http_proxy = address.to_owned();

@@ -370,10 +370,6 @@ fn antigravity_credential_watch_snapshot(_all_sources: bool) -> CredentialWatchS
     vec![antigravity::antigravity_credential_watch_signature()]
 }
 
-#[allow(
-    clippy::disallowed_methods,
-    reason = "the one place this module creates its HTTP agent"
-)]
 pub(crate) fn usage_proxy(address: &str) -> Result<Option<ureq::Proxy>, PollError> {
     if address.is_empty() {
         return Ok(None);
@@ -393,14 +389,6 @@ pub(crate) fn usage_proxy(address: &str) -> Result<Option<ureq::Proxy>, PollErro
         .map_err(|_| PollError::NetworkError)
 }
 
-#[test]
-fn usage_proxy_validation() {
-    assert!(usage_proxy("http://127.0.0.1:7890").unwrap().is_some());
-    for invalid in ["https://host:80", "http://user@host:80", "http://host:0"] {
-        assert!(usage_proxy(invalid).is_err());
-    }
-}
-
 fn build_agent() -> Result<ureq::Agent, PollError> {
     let address = crate::app_settings::load_settings().http_proxy;
     if !address.is_empty() {
@@ -411,6 +399,10 @@ fn build_agent() -> Result<ureq::Agent, PollError> {
     AGENT.get_or_init(|| make_agent(None)).clone()
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one place this module creates its HTTP agent"
+)]
 fn make_agent(address: Option<&str>) -> Result<ureq::Agent, PollError> {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::NativeTls)

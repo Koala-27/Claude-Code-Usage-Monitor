@@ -1095,7 +1095,7 @@ fn usage_agent_tunnels_https_through_configured_proxy() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     let agent = make_agent(Some(&address)).unwrap();
-    let request = std::thread::spawn(move || agent.get("https://usage.invalid/").call().is_err());
+    let request = std::thread::spawn(move || agent.get("https://example.com/").call().is_err());
     listener.set_nonblocking(true).unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     let stream = loop {
@@ -1114,6 +1114,18 @@ fn usage_agent_tunnels_https_through_configured_proxy() {
         .unwrap();
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line).unwrap();
-    assert!(line.starts_with("CONNECT usage.invalid:443 "));
+    assert!(line.starts_with("CONNECT example.com:443 "));
     assert!(request.join().unwrap());
+}
+
+#[test]
+fn usage_proxy_validation() {
+    assert!(usage_proxy("http://127.0.0.1:7890").unwrap().is_some());
+    for invalid in [
+        "https://example.com:80",
+        "http://localhost@example.com:80",
+        "http://example.com:0",
+    ] {
+        assert!(usage_proxy(invalid).is_err());
+    }
 }
